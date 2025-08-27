@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>El Diario de Rosario</title>
+<style>
+  :root{
+    --bg:radial-gradient(120% 90% at 30% 20%, #fdeaf1 0%, #f8e6ee 50%, #f3dce8 100%); /* pastel pink */
+    --gold:#fbbf24; /* amber-400 */
+    --gold-2:#f59e0b; /* amber-500 */
+    --ink:#111827;
+  }
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden;}
+  button,input,textarea,label{font:inherit}
+  .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:16px;padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right));padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .book{position:relative;width:100%;max-width:1100px;aspect-ratio:3/4;border-radius:16px;overflow:hidden;box-shadow:0 25px 60px rgba(0,0,0,.45)}
+  .page{position:absolute;inset:0}
+  .hidden{display:none}
+
+  /* Buttons */
+  .icon{width:24px;height:24px;display:block}
+  .btn{border:1px solid rgba(255,215,0,.35);background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#111827;border-radius:999px;padding:10px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.35);cursor:pointer;position:relative;z-index:5}
+  .btn[disabled]{opacity:.4;cursor:not-allowed}
+  .btn-chip{border:1px solid rgba(255,215,0,.35);background:rgba(17,24,39,.5);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer}
+  .btn-circle{width:48px;height:48px;border-radius:999px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+  .btn-heart .icon, .btn-trash .icon{width:32px;height:32px;transition:transform .2s, filter .2s}
+  .heart-emoji{display:flex;align-items:center;justify-content:center;font-size:32px;line-height:1}
+  .btn-heart:hover .icon{transform:scale(1.08);filter:drop-shadow(0 0 6px rgba(255,105,180,.85))}
+  .btn-trash:hover .icon{transform:scale(1.08);filter:drop-shadow(0 0 6px rgba(255,215,0,.65))}
+
+  .grid{display:grid;gap:12px}
+  .grid-2{grid-template-columns:1fr auto;align-items:center}
+  .photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .photo{aspect-ratio:1/1;width:100%;object-fit:cover;border-radius:10px}
+  .photo-wrap{position:relative}
+  .photo-del{position:absolute;top:6px;right:6px;border:1px solid rgba(255,215,0,.35);background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#111827;width:28px;height:28px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(0,0,0,.35);cursor:pointer;font-weight:700}
+  .photo-del[disabled]{opacity:.5;cursor:not-allowed}
+  /* Oculta la etiqueta 'Fotos' solo en Vista Derecha */
+  #p2[data-side="right"] .label-fotos{display:none}
+  .pad{padding:12px}
+  .row{display:flex;gap:8px;align-items:center}
+  .title-badge{position:absolute;left:50%;transform:translateX(-50%);bottom:32px;pointer-events:none;background:rgba(0,0,0,.25);border:1px solid rgba(255,215,0,.6);padding:6px 12px;border-radius:12px;font-weight:700;text-shadow:0 1px 0 #b8860b,0 2px 0 #a67c00,0 3px 1px rgba(0,0,0,.5),0 0 5px rgba(255,215,0,.5)}
+
+  /* Flip animation */
+  .stage{perspective:1600px}
+  .sheet{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none;will-change:transform,opacity}
+  .flip-next{animation:flipNext .9s cubic-bezier(.22,.61,.36,1)}
+  .flip-prev{animation:flipPrev .9s cubic-bezier(.22,.61,.36,1)}
+  @keyframes flipNext{from{transform:rotateY(0)}50%{box-shadow:0 0 120px rgba(0,0,0,.3) inset}to{transform:rotateY(-180deg)}}
+  @keyframes flipPrev{from{transform:rotateY(0)}50%{box-shadow:0 0 120px rgba(0,0,0,.3) inset}to{transform:rotateY(180deg)}}
+
+  /* Inputs */
+  .i{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.10);border-radius:10px;padding:8px;color:var(--ink);text-align:center}
+  textarea.i{min-height:160px;resize:vertical;text-align:center}
+
+  /* Backgrounds */
+  .bg{position:absolute;inset:0;background-size:cover;background-position:center;pointer-events:none}
+
+  /* Modal PIN */
+  .modal{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal.open{display:flex}
+  .card{background:rgba(17,24,39,.95);border:1px solid rgba(255,215,0,.3);border-radius:16px;max-width:400px;width:100%;padding:20px;box-shadow:0 30px 60px rgba(0,0,0,.6)}
+  .kbd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .kbd button{padding:12px;border-radius:10px;border:1px solid rgba(255,215,0,.35);background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#111827;font-weight:700}
+
+  /* Editor alineado al marco según lado */
+  #p2[data-side="right"] .grid.grid-2{ margin:220px 300px 20px 240px; }
+  #p2[data-side="right"] #content,
+  #p2[data-side="right"] #photos,
+  #p2[data-side="right"] #lab-photos{ margin:20px 50px 20px 240px; }
+  #p2[data-side="left"] .grid.grid-2{ margin:220px 240px 20px 180px; }
+  #p2[data-side="left"] #content,
+  #p2[data-side="left"] #photos,
+  #p2[data-side="left"] #lab-photos{ margin:20px 240px 20px 180px; }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .wrap{padding:8px;padding-left:calc(8px + env(safe-area-inset-left));padding-right:calc(8px + env(safe-area-inset-right));padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+    .book{height:calc(100svh - 24px);width:auto;max-width:none}
+    .pad{padding:10px}
+    .grid-2{grid-template-columns:1fr;gap:8px}
+    .photos{grid-template-columns:repeat(2,1fr)}
+    .btn{padding:14px}
+    .icon{width:22px;height:22px}
+    .title-badge{bottom:12px;font-size:14px;padding:6px 10px}
+    #index-list{max-height:55%;-webkit-overflow-scrolling:touch}
+    .i{font-size:16px}
+    #p2[data-side] .grid.grid-2,
+    #p2 #content,
+    #p2 #photos,
+    #p2 #lab-photos{ margin:20px 24px 0 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="book stage" id="book">
+    <div class="sheet" id="sheet" style="display:none"></div>
+
+    <!-- P0: Portada -->
+    <section class="page" id="p0">
+      <div class="bg" id="bg-cover" style="background-image:url('Portada.png')"></div>
+      <div class="title-badge">EL DIARIO DE ROSARIO</div>
+      <button class="btn" id="to-index" title="Ir al índice" style="position:absolute;bottom:8px;left:8px">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </section>
+
+    <!-- P1: Índice -->
+    <section class="page hidden" id="p1">
+      <div class="bg" id="bg-index" style="background-image:url('Vista derecha.png')"></div>
+      <div class="pad" style="position:relative;z-index:1;height:100%">
+        <div class="row" style="margin:220px 300px 20px 240px"><h2 style="margin:0">Índice</h2></div>
+        <div id="index-pager" class="row" style="justify-content:center;gap:8px;margin:12px 84px 8px 90px"></div>
+        <ul id="index-list" style="list-style:none;margin:20px 16px 20px 240px;padding:0;max-height:60%;overflow-y:auto;overflow-x:hidden;border-top:1px solid rgba(255,215,0,.2)"></ul>
+        <div style="position:absolute;bottom:64px;left:16px;display:flex;gap:8px;z-index:3">
+          <button class="btn" id="back-cover" title="Volver a portada">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button class="btn" id="next-day-index" title="Ir al primer día">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div style="position:absolute;bottom:64px;right:16px;z-index:3">
+          <button class="btn" id="new-today" title="Escribir entrada de hoy">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- P2: Página del día (lectura por defecto) -->
+    <section class="page hidden" id="p2" data-side="right">
+      <div class="bg" id="bg-page"></div>
+      <div class="pad" style="position:relative;z-index:1;height:100%">
+        <div class="grid grid-2">
+          <input id="title" class="i" placeholder="Título de la entrada"/>
+          <input id="date" class="i" type="date"/>
+        </div>
+        <div class="spacer"></div>
+        <textarea id="content" class="i" placeholder="Escribe aquí..."></textarea>
+        <div class="spacer"></div>
+        <div>
+          <div class="label-fotos" style="margin-bottom:6px;font-size:14px;opacity:.9">Fotos</div>
+          <div class="photos" id="photos"></div>
+          <label class="btn-chip" id="lab-photos" style="margin-top:8px">Subir fotos<input type="file" id="inp-photos" accept="image/*" multiple style="display:none"></label>
+        </div>
+        <div style="position:absolute;bottom:64px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:3">
+          <button class="btn" id="prev-day" title="Día anterior"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <button class="btn" id="next-day" title="Día siguiente"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+        <div style="position:absolute;bottom:64px;right:16px;display:flex;gap:8px;z-index:3">
+          <button class="btn" id="edit-day" title="Editar este día">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+          </button>
+          <button class="btn" id="save" title="Guardar">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V7a2 2 0 012-2h11l5 5v9a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v4h8"/></svg>
+          </button>
+          <button class="btn" id="to-index-from-page" title="Volver al índice"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal PIN -->
+    <div class="modal" id="pin-modal">
+      <div class="card">
+        <h3 style="margin-top:0;margin-bottom:8px">Protegido por PIN</h3>
+        <p style="margin:0 0 10px;opacity:.9">Introduce el PIN (4 dígitos)</p>
+        <input id="pin-input" class="i" type="password" inputmode="numeric" maxlength="4" placeholder="••••" style="text-align:center;letter-spacing:4px;font-size:20px"/>
+        <div class="kbd" id="pin-kbd"></div>
+        <div class="row" style="justify-content:flex-end;margin-top:12px">
+          <button class="btn-chip" id="pin-cancel">Cancelar</button>
+          <button class="btn" id="pin-ok">Confirmar</button>
+        </div>
+        <div id="pin-error" style="color:#fecaca;margin-top:8px;min-height:18px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = (sel,root=document)=>root.querySelector(sel);
+  const PIN = '2323';
+  const INDEX_RIGHT_GAP = 62; // margen derecho índice (ajustable)
+
+  const state = {
+    page: 0,
+    indexPage: 0,
+    entries: [], // {id,date,title,content,photos:[]}
+    currentId: null,
+    backgrounds: {
+      coverUrl: 'Portada.png',
+      indexUrl: 'Vista derecha.png',
+      pageGlobalUrl: null,
+      pageLeftUrl: 'Vista izquierda.png',
+      pageRightUrl: 'Vista derecha.png',
+      perDay: {}
+    },
+    editor: {title:'',date: todayISO(), content:'', photos:[]},
+    pageBgOverride: null
+  };
+
+  const LS_KEY='diario_rosario_v1';
+  try{ const saved=JSON.parse(localStorage.getItem(LS_KEY)||'null'); if(saved){ Object.assign(state,saved); } }catch(e){}
+  function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+  function todayISO(){ const n=new Date(); const d=new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())); return d.toISOString().slice(0,10);} 
+  function addDaysISO(s,days){ const [y,m,d]=s.split('-').map(n=>+n); const dt=new Date(Date.UTC(y,m-1,d)); dt.setUTCDate(dt.getUTCDate()+days); return dt.toISOString().slice(0,10);} 
+  function sortEntries(){ state.entries.sort((a,b)=> a.date.localeCompare(b.date)); }
+  function byId(id){ return state.entries.find(e=>e.id===id); }
+  function byDate(date){ return state.entries.find(e=>e.date===date); }
+  function setBg(el,url){ if(el) el.style.backgroundImage = url ? 'url("'+url+'")' : 'none'; }
+
+  // Edit mode (lectura por defecto)
+  let editMode=false;
+  function applyEditMode(){
+    const ro=!editMode;
+    const t=$('#title'), d=$('#date'), c=$('#content');
+    if(t) t.readOnly = ro;
+    if(d) d.disabled = ro;
+    if(c) c.readOnly = ro;
+    const fph=$('#inp-photos'), lph=$('#lab-photos');
+    if(fph) fph.disabled = ro; if(lph) lph.classList.toggle('disabled', ro);
+    const sv=$('#save'); if(sv) sv.style.display = editMode ? 'inline-flex' : 'none';
+    const ed=$('#edit-day'); if(ed) ed.style.display = editMode ? 'none' : 'inline-flex';
+    document.querySelectorAll('.photo-del').forEach(b=>{ b.style.display = editMode ? 'inline-flex' : 'none'; });
+  }
+  function setEditMode(v){ editMode=!!v; applyEditMode(); }
+
+  // Backgrounds
+  const bgCover=$('#bg-cover'), bgIndex=$('#bg-index'), bgPage=$('#bg-page');
+  function updateBackgrounds(){
+    setBg(bgCover, state.backgrounds.coverUrl);
+    setBg(bgIndex, state.backgrounds.indexUrl || state.backgrounds.coverUrl);
+    const perDay = state.backgrounds.perDay[state.editor.date];
+    const sorted=[...state.entries].sort((a,b)=>a.date.localeCompare(b.date));
+    const pos = sorted.findIndex(e=>e.date===state.editor.date);
+    const alt = (pos === -1 ? state.backgrounds.pageRightUrl : (pos % 2 === 0 ? state.backgrounds.pageRightUrl : state.backgrounds.pageLeftUrl));
+    const chosen = state.pageBgOverride || perDay || state.backgrounds.pageGlobalUrl || alt || state.backgrounds.pageRightUrl;
+    setBg(bgPage, chosen);
+    const p2=document.getElementById('p2'); if(p2) p2.dataset.side = (chosen===state.backgrounds.pageLeftUrl ? 'left' : 'right');
+    state.pageBgOverride=null;
+  }
+
+  // Render índice
+  function renderIndex(){
+    const ul = document.querySelector('#index-list');
+    ul.innerHTML = '';
+    sortEntries();
+    ul.style.marginRight = INDEX_RIGHT_GAP + 'px';
+
+    if (!state.entries.length) {
+      const li = document.createElement('li');
+      li.style.padding = '10px 0';
+      li.textContent = 'Aún no hay días guardados. Crea tu primera entrada.';
+      ul.appendChild(li);
+      updateBackgrounds();
+      return;
+    }
+
+    state.entries.forEach(e => {
+      const li = document.createElement('li');
+      li.style.padding = '10px 0';
+      li.style.borderBottom = '1px solid rgba(255,215,0,.15)';
+
+      const row = document.createElement('div');
+      row.style.display = 'flex';
+      row.style.alignItems = 'center';
+      row.style.flexWrap = 'nowrap';
+      row.style.gap = '12px';
+      row.style.justifyContent = 'space-between';
+      row.style.width = '100%';
+      row.style.paddingRight = INDEX_RIGHT_GAP + 'px';
+      row.style.boxSizing = 'border-box';
+
+      const left = document.createElement('button');
+      left.className = 'btn-chip';
+      left.style.background = 'transparent'; left.style.border='none'; left.style.padding='0'; left.style.textAlign='left'; left.style.color='inherit'; left.style.cursor='pointer';
+      left.style.flex='1 1 auto'; left.style.minWidth='0'; left.style.whiteSpace='nowrap'; left.style.overflow='hidden'; left.style.textOverflow='ellipsis';
+      left.innerHTML = `<span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e.title || `Día ${e.date}`}</span>`;
+      left.onclick = () => { openEntry(e.id); };
+
+      const openBtn = document.createElement('button');
+      openBtn.className = 'btn btn-circle btn-heart';
+      openBtn.title = 'Abrir';
+      openBtn.innerHTML = '<span class="icon heart-emoji" aria-hidden="true">💗</span>';
+      openBtn.onclick = () => { openEntry(e.id); };
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-circle btn-trash';
+      delBtn.title = 'Eliminar';
+      delBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+      delBtn.onclick = () => { deleteEntry(e.id); };
+
+      const actions = document.createElement('div');
+      actions.style.display='flex'; actions.style.gap='8px'; actions.style.flex='0 0 auto'; actions.style.marginLeft='auto';
+      actions.append(openBtn, delBtn);
+
+      row.append(left, actions);
+      li.append(row);
+      ul.append(li);
+    });
+
+    const pager = document.getElementById('index-pager'); if(pager) pager.innerHTML='';
+    updateBackgrounds();
+  }
+
+  // Render editor
+  function renderEditor(){
+    document.getElementById('title').value = state.editor.title||'';
+    document.getElementById('date').value = state.editor.date;
+    document.getElementById('content').value = state.editor.content||'';
+    const ph=document.getElementById('photos');
+    ph.innerHTML='';
+    (state.editor.photos||[]).forEach((src, idx)=>{
+      const wrap=document.createElement('div'); wrap.className='photo-wrap';
+      const img=new Image(); img.className='photo'; img.src=src;
+      const del=document.createElement('button'); del.className='photo-del'; del.title='Quitar foto'; del.textContent='×';
+      del.style.display = editMode ? 'inline-flex' : 'none';
+      del.onclick=()=>{ if(!editMode) return; state.editor.photos.splice(idx,1); renderEditor(); };
+      wrap.append(img, del); ph.append(wrap);
+    });
+
+    const sorted=[...state.entries].sort((a,b)=>a.date.localeCompare(b.date));
+    const idx = sorted.findIndex(e=>e.date===state.editor.date);
+    document.getElementById('prev-day').disabled = !(idx>0);
+    document.getElementById('next-day').disabled = !(idx>=0 && idx<sorted.length-1);
+    applyEditMode();
+  }
+
+  // Abrir/crear/eliminar
+  function openEntry(id){ const en=byId(id); if(!en) return; state.currentId=id; state.editor={ title: en.title||'', date: en.date, content: en.content||'', photos: en.photos||[] }; setEditMode(false); updateBackgrounds(); renderEditor(); showPage(2); }
+
+  function createOrOpen(date){
+    const ex=byDate(date);
+    if(ex){ openEntry(ex.id); return; }
+    askPin(()=>{
+      const id=date; const ne={id,date,title:`Día ${date}`,content:'',photos:[]};
+      state.entries.push(ne); sortEntries(); state.currentId=id; state.editor={title:'',date,content:'',photos:[]}; saveState();
+      state.pageBgOverride = state.backgrounds.pageRightUrl; setEditMode(true); updateBackgrounds(); renderIndex(); renderEditor(); showPage(2);
+    });
+  }
+
+  function deleteEntry(id){
+    askPin(()=>{
+      const idx=state.entries.findIndex(e=>e.id===id); if(idx<0) return;
+      const delDate=state.entries[idx].date; state.entries.splice(idx,1);
+      if(state.currentId===id && state.page===2){ if(state.entries.length){ sortEntries(); const sorted=[...state.entries].sort((a,b)=>a.date.localeCompare(b.date)); const target=sorted.find(e=>e.date>=delDate)||sorted[sorted.length-1]; openEntry(target.id); } else { showPage(1); } }
+      saveState(); renderIndex();
+    });
+  }
+
+  function nextExisting(fromDate){ const s=[...state.entries].sort((a,b)=>a.date.localeCompare(b.date)); const i=s.findIndex(e=>e.date===fromDate); if(i<0) return null; return s[i+1]||null; }
+  function prevExisting(fromDate){ const s=[...state.entries].sort((a,b)=>a.date.localeCompare(b.date)); const i=s.findIndex(e=>e.date===fromDate); if(i<=0) return null; return s[i-1]||null; }
+
+  // Navegación + flip
+  let flipping=false;
+  function doFlip(direction, after){
+    if(flipping) return; const sheet=document.getElementById('sheet'); if(!sheet){ after&&after(); return; }
+    flipping=true; sheet.style.display='block'; sheet.style.pointerEvents='none'; sheet.style.transformOrigin = (direction==='next' ? 'right center' : 'left center');
+    sheet.classList.remove('flip-next','flip-prev'); void sheet.offsetWidth; sheet.classList.add(direction==='next' ? 'flip-next' : 'flip-prev');
+    let done=false; const finish=()=>{ if(done) return; done=true; sheet.style.display='none'; flipping=false; after&&after(); };
+    setTimeout(finish,900); setTimeout(finish,1500);
+  }
+  function showPage(idx){ const pages=[document.getElementById('p0'),document.getElementById('p1'),document.getElementById('p2')]; pages.forEach((p,i)=>p.classList.toggle('hidden', i!==idx)); state.page=idx; saveState(); }
+
+  // PIN
+  function askPin(ok){
+    const modal=document.getElementById('pin-modal'); const pinI=document.getElementById('pin-input'); const err=document.getElementById('pin-error'); err.textContent=''; pinI.value='';
+    modal.classList.add('open'); pinI.focus();
+    const cleanup=()=>{ window.removeEventListener('keydown', onKey); };
+    const cancel=()=>{ modal.classList.remove('open'); cleanup(); };
+    const onOk=()=>{ if(pinI.value===PIN){ modal.classList.remove('open'); cleanup(); ok&&ok(); } else { err.textContent='PIN incorrecto'; } };
+    const onKey=(e)=>{ if(e.key==='Enter'){ onOk(); } else if(e.key==='Escape'){ cancel(); } };
+    document.getElementById('pin-ok').onclick=onOk; document.getElementById('pin-cancel').onclick=cancel; window.addEventListener('keydown', onKey);
+    const kbd=document.getElementById('pin-kbd'); if(!kbd.dataset.ready){ kbd.dataset.ready='1'; const nums=[1,2,3,4,5,6,7,8,9,'←',0,'OK']; nums.forEach((n)=>{ const b=document.createElement('button'); b.textContent=String(n); b.onclick=()=>{ if(n==='←'){ pinI.value=pinI.value.slice(0,-1);} else if(n==='OK'){ onOk(); } else { if(pinI.value.length<4) pinI.value+=String(n); } }; kbd.append(b); }); }
+  }
+
+  // Eventos (clicks)
+  document.getElementById('to-index').onclick=()=>{ doFlip('next', ()=>{ state.indexPage=0; updateBackgrounds(); renderIndex(); showPage(1); }); };
+  document.getElementById('back-cover').onclick=()=>{ doFlip('prev', ()=>showPage(0)); };
+  document.getElementById('to-index-from-page').onclick=()=>{ setEditMode(false); doFlip('prev', ()=>showPage(1)); };
+  document.getElementById('edit-day').onclick=()=>{ askPin(()=> setEditMode(true)); };
+
+  document.getElementById('new-today').onclick=()=> createOrOpen(todayISO());
+  document.getElementById('next-day-index').onclick=()=>{
+    if(!state.entries.length){ if(navigator.vibrate) navigator.vibrate(10); return; }
+    sortEntries();
+    const first = state.entries[0];
+    doFlip('next', ()=> openEntry(first.id));
+  };
+
+  document.getElementById('title').oninput=(e)=>{ state.editor.title=e.target.value; };
+  document.getElementById('date').oninput=(e)=>{ state.editor.date=e.target.value; updateBackgrounds(); renderEditor(); };
+  document.getElementById('content').oninput=(e)=>{ state.editor.content=e.target.value; };
+
+  document.getElementById('save').onclick=()=>{ if(!editMode) return; const d=state.editor.date; const idx=state.entries.findIndex(en=>en.date===d); if(idx>=0){ state.entries[idx] = { ...state.entries[idx], title: state.editor.title, content: state.editor.content, photos: state.editor.photos }; } else { state.entries.push({ id:d, date:d, title: state.editor.title||`Día ${d}`, content: state.editor.content, photos: state.editor.photos }); sortEntries(); state.currentId=d; } saveState(); renderIndex(); setEditMode(false); };
+
+  document.getElementById('prev-day').onclick=()=>{ setEditMode(false); const t=prevExisting(state.editor.date); if(!t) return; doFlip('prev', ()=>openEntry(t.id)); };
+  document.getElementById('next-day').onclick=()=>{ setEditMode(false); const t=nextExisting(state.editor.date); if(!t) return; doFlip('next', ()=>openEntry(t.id)); };
+
+  document.getElementById('inp-photos').onchange=(e)=>{ if(!editMode) return; const files=[...e.target.files]; files.forEach(f=>{ const r=new FileReader(); r.onload=()=>{ state.editor.photos.push(r.result); renderEditor(); }; r.readAsDataURL(f); }); e.target.value=''; };
+
+  // Gestos de deslizar
+  function addSwipe(el, handlers){ if(!el) return; let x0=null,y0=null,t0=0; const THRESH=45, VERT=60, TIME=800; el.addEventListener('touchstart',(e)=>{ if(e.touches.length!==1) return; const t=e.touches[0]; x0=t.clientX; y0=t.clientY; t0=Date.now(); },{passive:true}); el.addEventListener('touchend',(e)=>{ if(x0==null) return; const dx=e.changedTouches[0].clientX-x0; const dy=Math.abs(e.changedTouches[0].clientY-y0); const dt=Date.now()-t0; if(dy<VERT && dt<TIME && Math.abs(dx)>THRESH){ if(dx<0 && handlers.left) handlers.left(); if(dx>0 && handlers.right) handlers.right(); } x0=null; y0=null; },{passive:true}); }
+  addSwipe(document.getElementById('p0'), { left: ()=>{ doFlip('next', ()=>{ state.indexPage=0; updateBackgrounds(); renderIndex(); showPage(1); }); } });
+  addSwipe(document.getElementById('p1'), { right: ()=>{ doFlip('prev', ()=>showPage(0)); }, left: ()=>{ if(state.entries.length){ sortEntries(); const last=state.entries[state.entries.length-1]; openEntry(last.id); } } });
+  addSwipe(document.getElementById('p2'), { left: ()=>{ setEditMode(false); const t=nextExisting(state.editor.date); if(t){ doFlip('next', ()=> openEntry(t.id)); } else if(navigator.vibrate){ navigator.vibrate(10);} }, right: ()=>{ setEditMode(false); const t=prevExisting(state.editor.date); if(t){ doFlip('prev', ()=> openEntry(t.id)); } else if(navigator.vibrate){ navigator.vibrate(10);} } });
+
+  // Init
+  state.page = 0; state.indexPage = 0; showPage(0); setEditMode(false); updateBackgrounds(); renderIndex(); renderEditor();
+})();
+</script>
+</body>
+</html>
